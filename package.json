@@ -1,0 +1,12 @@
+{
+  "name": "turbin-netlify",
+  "version": "1.0.0",
+  "scripts": {},
+  "type": "commonjs",
+  "dependencies": {
+    "@netlify/blobs": "11.1.13"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}
