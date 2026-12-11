@@ -1,7 +1,14 @@
 import { createHash, createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
 import { getStore } from '@netlify/blobs';
 
-const maxPdf = 4 * 1024 * 1024;
+const chunkSize = 4 * 1024 * 1024;
+const maxPdf = 20 * 1024 * 1024;
+const maxChunks = maxPdf / chunkSize;
+const idPattern = /^[a-f0-9-]{36}$/;
+const pdfHeaders = {
+  'Content-Type': 'application/pdf', 'Content-Disposition': 'attachment',
+  'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff'
+};
 const categories = ['Зарлал', 'ХАБЭА', 'Засварын ажил', 'Хуваарь', 'Бусад'];
 const prefix = 'post/';
 const cookieName = '__Host-turbin-admin';
@@ -46,38 +53,81 @@ async function listPosts(store) {
   }
   return records.sort((a, b) => b.created.localeCompare(a.created));
 }
-async function savePost(request, store, key, previous) {
-  if (Number(request.headers.get('content-length')) > maxPdf + 500000) {
-    return json({ error: 'PDF файл 4 МБ-аас их байна.' }, 413);
+function partKey(id, uploadId, part) {
+  return 'upload/' + id + '/' + uploadId + '/' + part;
+}
+async function removeParts(store, id, attachment) {
+  if (!attachment?.uploadId) return;
+  const results = await Promise.allSettled(Array.from({ length: attachment.count }, (_, i) =>
+    store.delete(partKey(id, attachment.uploadId, i))));
+  for (const result of results) {
+    if (result.status === 'rejected') console.error(result.reason);
   }
-  const form = await request.formData();
+}
+async function savePart(request, store, id, uploadId, part) {
+  if (part >= maxChunks || Number(request.headers.get('content-length')) > chunkSize) {
+    return json({ error: 'PDF файлын хэсэг хэт том байна.' }, 413);
+  }
+  const blob = await request.blob();
+  if (!blob.size || blob.size > chunkSize) return json({ error: 'PDF файлын хэсгийн хэмжээ буруу байна.' }, 400);
+  if (part === 0 && await blob.slice(0, 5).text() !== '%PDF-') {
+    return json({ error: 'PDF файл сонгоно уу.' }, 400);
+  }
+  const result = await store.set(partKey(id, uploadId, part), blob, {
+    metadata: { size: blob.size }, onlyIfNew: true
+  });
+  return result.modified ? json({ uploaded: true }, 201) : conflict();
+}
+async function savePost(request, store, id, previous, form) {
+  if (previous && (!previous.etag || (form.get('revision') || request.headers.get('if-match')) !== previous.etag)) {
+    return conflict();
+  }
   const title = String(form.get('title') || '').trim();
   const category = String(form.get('category') || '');
   const body = String(form.get('body') || '').trim();
   const file = form.get('pdf');
+  const uploadId = form.get('uploadId');
   if (!title || title.length > 160 || !categories.includes(category) || body.length > 40000) {
     return json({ error: 'Гарчиг, ангилал болон бичвэрээ шалгана уу.' }, 400);
   }
   let pdf = null;
+  let attachment = null;
   let filename = '';
-  if (file instanceof Blob && file.size) {
-    if (file.size > maxPdf) return json({ error: 'PDF файл 4 МБ-аас их байна.' }, 413);
+  if (uploadId) {
+    const size = Number(form.get('pdfSize'));
+    if (!idPattern.test(uploadId) || !Number.isSafeInteger(size) || size < 5 || size > maxPdf) {
+      return json({ error: 'PDF файл 20 МБ хүртэл хэмжээтэй байна.' }, 400);
+    }
+    const count = Math.ceil(size / chunkSize);
+    const parts = await Promise.all(Array.from({ length: count }, (_, i) =>
+      store.getMetadata(partKey(id, uploadId, i))));
+    if (parts.some((part, i) => part?.metadata.size !== Math.min(chunkSize, size - i * chunkSize))) {
+      return json({ error: 'PDF файл дутуу байршуулсан байна. Дахин оролдоно уу.' }, 400);
+    }
+    attachment = { uploadId, count };
+    filename = String(form.get('pdfName') || 'attachment.pdf').slice(0, 160);
+  } else if (file instanceof Blob && file.size) {
+    if (file.size > chunkSize) return json({ error: 'Том PDF оруулахын тулд самбараа шинэчилнэ үү.' }, 413);
     if (await file.slice(0, 5).text() !== '%PDF-') return json({ error: 'PDF файл сонгоно уу.' }, 400);
     pdf = file;
     filename = file.name?.slice(0, 160) || 'attachment.pdf';
   } else if (previous?.metadata.filename && form.get('removePdf') !== 'yes') {
-    pdf = previous.data.slice(previous.metadata.textBytes);
+    attachment = previous.metadata.attachment || null;
+    if (!attachment) pdf = previous.data.slice(previous.metadata.textBytes);
     filename = previous.metadata.filename;
   }
-  if (!body && !pdf) return json({ error: 'Бичвэр эсвэл PDF оруулна уу.' }, 400);
+  if (!body && !filename) return json({ error: 'Бичвэр эсвэл PDF оруулна уу.' }, 400);
   const details = new TextEncoder().encode(JSON.stringify({ body, revision: randomUUID() }));
   const updated = new Date().toISOString();
   const metadata = { title, category, filename, textBytes: details.length,
-    created: previous?.metadata.created || updated, updated };
-  const result = await store.set(key, new Blob(pdf ? [details, pdf] : [details]), {
+    created: previous?.metadata.created || updated, updated, ...(attachment ? { attachment } : {}) };
+  const result = await store.set(prefix + id, new Blob(pdf ? [details, pdf] : [details]), {
     metadata, ...(previous ? { onlyIfMatch: previous.etag } : { onlyIfNew: true })
   });
-  return result.modified ? json({ id: key.slice(prefix.length) }, previous ? 200 : 201) : conflict();
+  if (!result.modified) return conflict();
+  const old = previous?.metadata.attachment;
+  if (old?.uploadId !== attachment?.uploadId) await removeParts(store, id, old);
+  return json({ id }, previous ? 200 : 201);
 }
 
 export async function handle(request, openStore, password = '') {
@@ -105,38 +155,54 @@ export async function handle(request, openStore, password = '') {
     return json({ canManage: false }, 200, { 'Set-Cookie': sessionCookie('', 0, secure) });
   }
   if (method !== 'GET' && !canManage) return json({ error: 'Удирдлагаар нэвтэрнэ үү.' }, 403);
+  const upload = /^\/api\/uploads\/([a-f0-9-]{36})\/([a-f0-9-]{36})\/([0-4])$/.exec(pathname);
+  if (upload && method === 'PUT') {
+    return savePart(request, openStore(), upload[1], upload[2], Number(upload[3]));
+  }
   if (pathname === '/api/posts') {
     const store = openStore();
     if (method === 'GET') return json(await listPosts(store));
-    if (method === 'POST') return savePost(request, store, prefix + randomUUID());
+    if (method === 'POST') {
+      const form = await request.formData();
+      const id = form.get('postId') || randomUUID();
+      if (!idPattern.test(id)) return missing();
+      return savePost(request, store, id, null, form);
+    }
     return json({ error: 'Үйлдэл дэмжигдэхгүй.' }, 405);
   }
-  const match = /^\/api\/posts\/([a-f0-9-]{36})(\/pdf)?$/.exec(pathname);
+  const match = /^\/api\/posts\/([a-f0-9-]{36})(?:(\/pdf)(?:\/([a-f0-9-]{36})\/([0-4]))?)?$/.exec(pathname);
   if (!match) return missing();
   const store = openStore();
   const key = prefix + match[1];
+  if (method === 'DELETE' && !match[2]) {
+    const previous = await store.getMetadata(key);
+    await store.delete(key);
+    await removeParts(store, match[1], previous?.metadata.attachment);
+    return new Response(null, { status: 204 });
+  }
   const entry = await store.getWithMetadata(key, { type: 'blob' });
   if (!entry || entry.metadata.deleted) return missing();
   const { data, metadata, etag } = entry;
   if (match[2]) {
     if (method !== 'GET' || !metadata.filename) return missing();
-    return new Response(data.slice(metadata.textBytes), {
-      headers: {
-        'Content-Type': 'application/pdf', 'Content-Disposition': 'attachment',
-        'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff'
-      }
+    const attachment = metadata.attachment;
+    if (match[3]) {
+      const part = Number(match[4]);
+      if (match[3] !== attachment?.uploadId || part >= attachment.count) return missing();
+      const bytes = await store.get(partKey(match[1], attachment.uploadId, part), { type: 'blob' });
+      return bytes ? new Response(bytes, { headers: pdfHeaders }) : missing();
+    }
+    if (attachment) return json({
+      parts: Array.from({ length: attachment.count }, (_, i) =>
+        '/api/posts/' + match[1] + '/pdf/' + attachment.uploadId + '/' + i)
     });
+    return new Response(data.slice(metadata.textBytes), { headers: pdfHeaders });
   }
   if (method === 'GET') {
     const { body } = JSON.parse(await data.slice(0, metadata.textBytes).text());
     return json({ ...metadata, id: match[1], body, etag });
-    }
-  if (method === 'DELETE') {
-    await store.delete(key);
-    return new Response(null, { status: 204 });
   }
-  if (request.headers.get('if-match') !== etag) return conflict();
-  if (method === 'PUT') return savePost(request, store, key, entry);
+  if (method === 'PUT') return savePost(request, store, match[1], entry, await request.formData());
   return json({ error: 'Үйлдэл дэмжигдэхгүй.' }, 405);
 }
 

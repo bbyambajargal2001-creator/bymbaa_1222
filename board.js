@@ -2,7 +2,8 @@ const $ = (id) => document.getElementById(id);
 const form = $('form');
 const field = (name) => form.elements.namedItem(name);
 const items = [];
-const maxPdfSize = 4 * 1024 * 1024;
+const chunkSize = 4 * 1024 * 1024;
+const maxPdfSize = 20 * 1024 * 1024;
 let index = 0;
 let slide = 0;
 let slides = [];
@@ -72,13 +73,42 @@ async function loadPdf(source) {
   const module = await pdfModule;
   return module.getDocument({ ...source, isEvalSupported: false }).promise;
 }
-async function loadSavedPdf(id, updated) {
+async function savedPdfBlob(id, updated) {
   const url = path(id) + '/pdf?v=' + encodeURIComponent(updated || '');
   const response = await fetch(url);
-  if (!response.ok || !response.headers.get('content-type')?.startsWith('application/pdf')) {
-    throw new Error('PDF файлыг татаж чадсангүй.');
+  if (!response.ok) throw new Error('PDF файлыг татаж чадсангүй.');
+  const type = response.headers.get('content-type') || '';
+  if (type.startsWith('application/pdf')) return response.blob();
+  if (!type.startsWith('application/json')) throw new Error('PDF файлын хариу танигдсангүй.');
+  const { parts } = await response.json();
+  const blobs = await Promise.all(parts.map(async (part) => {
+    const result = await fetch(part);
+    if (!result.ok || !result.headers.get('content-type')?.startsWith('application/pdf')) {
+      throw new Error('PDF файлын хэсгийг татаж чадсангүй.');
+    }
+    return result.blob();
+  }));
+  return new Blob(blobs, { type: 'application/pdf' });
+}
+async function loadSavedPdf(id, updated) {
+  const blob = await savedPdfBlob(id, updated);
+  return loadPdf({ data: new Uint8Array(await blob.arrayBuffer()) });
+}
+async function uploadPdfParts(file, postId, data) {
+  const uploadId = crypto.randomUUID();
+  const count = Math.ceil(file.size / chunkSize);
+  for (let i = 0; i < count; i++) {
+    $('extract-note').textContent = 'PDF байршуулж байна · ' + (i + 1) + ' / ' + count;
+    await api('/api/uploads/' + postId + '/' + uploadId + '/' + i, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/octet-stream' },
+      body: file.slice(i * chunkSize, (i + 1) * chunkSize)
+    });
   }
-  return loadPdf({ data: new Uint8Array(await response.arrayBuffer()) });
+  data.delete('pdf');
+  data.set('uploadId', uploadId);
+  data.set('pdfSize', String(file.size));
+  data.set('pdfName', file.name);
 }
 function renderLists() {
   const queue = $('queue');
@@ -329,7 +359,7 @@ async function openEditor(id) {
     editing = post;
     form.reset();
     $('form-error').hidden = true;
-    $('extract-note').textContent = 'PDF-ийн хуудсуудыг залгаж, тасралтгүй гүйлгэнэ. Файлын дээд хэмжээ 4 МБ.';
+    $('extract-note').textContent = 'PDF-ийн хуудсуудыг залгаж, тасралтгүй гүйлгэнэ. Файлын дээд хэмжээ 20 МБ.';
     $('editor-title').textContent = post ? 'Мэдээлэл засах' : 'Мэдээлэл нэмэх';
     $('attachment').hidden = !post?.filename;
     if (post) {
@@ -351,23 +381,43 @@ async function removePost(post) {
   try {
     const current = await api(path(post.id));
     if (!window.confirm('“' + current.title + '” мэдээллийг устгах уу?')) return;
-    await api(path(post.id), { method: 'DELETE', headers: { 'If-Match': current.etag } });
+    await api(path(post.id), { method: 'DELETE' });
     notice('Мэдээллийг устгалаа.');
     await refresh();
   } catch (error) {
     notice(error.message);
   }
 }
+$('download').addEventListener('click', async (event) => {
+  if (!editing?.attachment) return;
+  event.preventDefault();
+  const { id, updated, filename } = editing;
+  try {
+    const blobUrl = URL.createObjectURL(await savedPdfBlob(id, updated));
+    const link = document.createElement('a');
+    link.href = blobUrl;
+    link.download = filename;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
+  } catch (error) {
+    notice(error.message);
+  }
+});
 form.addEventListener('submit', async (event) => {
   event.preventDefault();
   $('save').disabled = true;
   $('form-error').hidden = true;
   try {
-    if (field('pdf').files[0]?.size > maxPdfSize) throw new Error('PDF файл 4 МБ-аас их байна.');
-    await api(editing ? path(editing.id) : '/api/posts', {
-      method: editing ? 'PUT' : 'POST',
-      headers: editing ? { 'If-Match': editing.etag } : {},
-      body: new FormData(form)
+    const file = field('pdf').files[0];
+    if (file?.size > maxPdfSize) throw new Error('PDF файл 20 МБ-аас их байна.');
+    const post = editing;
+    const data = new FormData(form);
+    const postId = post?.id || crypto.randomUUID();
+    if (!post) data.set('postId', postId);
+    if (post?.etag) data.set('revision', post.etag);
+    if (file?.size > chunkSize) await uploadPdfParts(file, postId, data);
+    await api(post ? path(postId) : '/api/posts', {
+      method: post ? 'PUT' : 'POST', body: data
     });
     $('editor').close();
     notice('Мэдээллийг хадгаллаа.');
@@ -392,7 +442,7 @@ $('extract').addEventListener('click', async () => {
     return;
   }
   if (file?.size > maxPdfSize) {
-    status.textContent = 'PDF файл 4 МБ-аас их байна.';
+    status.textContent = 'PDF файл 20 МБ-аас их байна.';
     return;
   }
   if (field('body').value.trim() && !window.confirm('Одоогийн бичвэрийг PDF-ийн бичвэрээр солих уу?')) return;
