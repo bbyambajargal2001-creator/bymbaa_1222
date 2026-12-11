@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="mn">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Турбин цех · Мэдээллийн самбар</title>
+<link rel="stylesheet" href="/board.css">
+<script type="module" src="/board.js"></script>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><div class="symbol" aria-hidden="true">ТЦ</div><div><span>ДЦС-4 · ТУРБИН ЦЕХ</span><h1>Мэдээллийн самбар</h1></div></div>
+  <div class="actions"><div class="clock"><strong id="time"></strong><span id="date"></span></div><button id="owner-login" hidden>Удирдлагаар нэвтрэх</button><button id="manage" hidden>Мэдээлэл удирдах</button><button class="accent" id="full">Бүтэн дэлгэц</button></div>
+</header>
+<main id="board">
+  <div class="board-grid">
+    <section class="stage" aria-label="Дэлгэцэд гарч буй мэдээлэл">
+      <header class="stage-head"><span id="category"></span><time id="published"></time></header>
+      <h2 id="headline">Мэдээлэл ачаалж байна</h2>
+      <div id="slide"><div id="message"></div><div id="pdf-view" tabindex="0" aria-label="PDF баримт" hidden><div id="pdf-pages"></div></div></div>
+      <footer class="controls"><div><button id="prev" aria-label="Өмнөх">‹</button><span id="position"></span><button id="next" aria-label="Дараах">›</button></div><button id="play" aria-pressed="true">Түр зогсоох</button><button id="exit-pdf-full" hidden>Бүтэн дэлгэцээс гарах</button></footer>
+      <div class="track"><div id="progress"></div></div>
+    </section>
+    <aside><h2>Нийт мэдээлэл</h2><div id="queue"></div></aside>
+  </div>
+</main>
+<main id="admin" hidden>
+  <div class="admin-head"><h2>Мэдээлэл удирдах</h2><div class="actions"><button id="logout">Гарах</button><button class="accent" id="add">Мэдээлэл нэмэх</button></div></div>
+  <div id="records"></div>
+</main>
+<dialog id="login">
+  <form id="login-form">
+    <header><h2>Удирдлагаар нэвтрэх</h2><button type="button" id="close-login" aria-label="Хаах">×</button></header>
+    <label>Нууц үг<input name="password" type="password" autocomplete="current-password" required maxlength="512"></label>
+    <p class="error" id="login-error" role="alert" hidden></p>
+    <footer><button class="accent" id="submit-login" type="submit">Нэвтрэх</button></footer>
+  </form>
+</dialog>
+<dialog id="editor">
+  <form id="form">
+    <header><h2 id="editor-title"></h2><button type="button" id="close" aria-label="Хаах">×</button></header>
+    <label>Гарчиг<input name="title" maxlength="160" required></label>
+    <label>Ангилал<select name="category"><option>Зарлал</option><option>ХАБЭА</option><option>Засварын ажил</option><option>Хуваарь</option><option>Бусад</option></select></label>
+    <label>PDF хавсралт<input name="pdf" type="file" accept=".pdf,application/pdf"></label>
+    <div id="attachment" hidden><a id="download">PDF татах</a><label class="check"><input type="checkbox" name="removePdf" value="yes">Хавсралтыг хасах</label></div>
+    <button type="button" id="extract">PDF-ээс бичвэр авах</button>
+    <p id="extract-note" role="status">PDF-ийн хуудсуудыг залгаж, тасралтгүй гүйлгэнэ. Файлын дээд хэмжээ 4 МБ.</p>
+    <label>Дэлгэцэд харуулах бичвэр<textarea name="body" rows="6" maxlength="40000" placeholder="Зарлал эсвэл PDF-ийн товч мэдээлэл"></textarea></label>
+    <p class=" error" id="form-error" role="alert" hidden></p>
+    <footer><button type="button" id="cancel">Болих</button><button class="accent" type="submit" id="save">Хадгалах</button></footer>
+  </form>
+</dialog>
+<p id="notice" role="status" hidden></p>
+</body>
+</html>
