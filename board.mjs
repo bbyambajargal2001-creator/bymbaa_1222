@@ -41,6 +41,9 @@ const timingKey = 'settings/playback';
 const defaultTiming = { speed: 45, start: 1, end: 0.5, fitting: 10 };
 const timingBounds = { speed: [10, 200], start: [0, 20], end: [0, 20], fitting: [2, 120] };
 const weatherUrl = 'https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=47.9185&lon=106.9177';
+const forecastDate = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Asia/Ulaanbaatar', year: 'numeric', month: '2-digit', day: '2-digit'
+});
 let cachedWeather;
 let weatherRequest;
 
@@ -75,9 +78,19 @@ async function fetchWeather() {
   if (!Number.isFinite(temperature)) throw new Error('Missing weather temperature');
   const symbol = point.data.next_1_hours?.summary?.symbol_code ||
     point.data.next_6_hours?.summary?.symbol_code || '';
+  const today = forecastDate.format(now);
+  const todayTemperatures = series.flatMap((entry) => {
+    const timestamp = Date.parse(entry.time);
+    const value = entry.data?.instant?.details?.air_temperature;
+    return Number.isFinite(timestamp) && timestamp >= now && forecastDate.format(timestamp) === today &&
+      Number.isFinite(value) ? [value] : [];
+  });
+  const high = todayTemperatures.length ? Math.max(...todayTemperatures) : null;
+  const low = todayTemperatures.length ? Math.min(...todayTemperatures) : null;
+  const updatedAt = forecast.properties?.meta?.updated_at || null;
   const expiry = Date.parse(response.headers.get('expires'));
   cachedWeather = {
-    value: { temperature, symbol, time: point.time },
+    value: { temperature, symbol, time: point.time, high, low, updatedAt },
     until: Number.isFinite(expiry) && expiry > now ? expiry : now + 10 * 60 * 1000
   };
   return cachedWeather;

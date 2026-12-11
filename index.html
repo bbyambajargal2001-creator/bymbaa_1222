@@ -8,9 +8,15 @@
 </head>
 <body>
 <header class="top">
-  <div class="brand"><div class="symbol" aria-hidden="true">ТЦ</div><div><span>ДЦС-4 · ТУРБИН ЦЕХ</span><h1>Мэдээллийн самбар</h1></div></div>
+  <div class="brand"><img class="brand-logo" width="44" height="47" src="data:image/webp;base64,UklGRsIEAABXRUJQVlA4WAoAAAAgAAAAKwAALgAASUNDUMgBAAAAAAHIAAAAAAQwAABtbnRyUkdCIFhZWiAH4AABAAEAAAAAAABhY3NwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAA9tYAAQAAAADTLQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAlkZXNjAAAA8AAAACRyWFlaAAABFAAAABRnWFlaAAABKAAAABRiWFlaAAABPAAAABR3dHB0AAABUAAAABRyVFJDAAABZAAAAChnVFJDAAABZAAAAChiVFJDAAABZAAAAChjcHJ0AAABjAAAADxtbHVjAAAAAAAAAAEAAAAMZW5VUwAAAAgAAAAcAHMAUgBHAEJYWVogAAAAAAAAb6IAADj1AAADkFhZWiAAAAAAAABimQAAt4UAABjaWFlaIAAAAAAAACSgAAAPhAAAts9YWVogAAAAAAAA9tYAAQAAAADTLXBhcmEAAAAAAAQAAAACZmYAAPKnAAANWQAAE9AAAApbAAAAAAAAAABtbHVjAAAAAAAAAAEAAAAMZW5VUwAAACAAAAAcAEcAbwBvAGcAbABlACAASQBuAGMALgAgADIAMAAxADZWUDgg1AIAADANAJ0BKiwALwA+bTCTRqQjIaEnLJCADYlkAKdHPcLMgO0WLpDH291gSw4W9AuM9mMoG9Ecnh4l56/Os0Z5pPVVMJRPkdOwvqlONU2IAJ8z039X3o0Up7BF/TVGai8UvFuCWP2TZ/my2wA2JIhz4JtpCAD8P9ljrZR1J/S4/2L97q85d9CYqD9opDaIGSB6TrT9+Zrw0Zxev+Ieh1O+Sz2f92ze/Tr4nfwu/K93/80Rc3313kheRWgmcbZE/ewA0ulbQ1VnvLPi/FYYLGHOvqyvBycWoQxqL3mDlO6pLTW9h+oGsdczznbfpTEK+37gFo6Vq1tpTNk0aajhR2QCAE6NTY1d0baPuY4PqtFafDYnTk1xxMXFEfzbPBa0+fWF+t8KDgHLeyOjX1tRcZDfdbRxv45yKHTyu8e6i3572LViwk8xP20odXeMiT8Brzk/+v9vSaLjyoA/+3/dPAm3GYihaRfhJbzI6/qKIQ92cOam4zDuEoAKX9fDUL99f1hDD0z+r0Ro2yu/2jTmH+xf0qOu2fSNWx+pbuXUkjNm8UkTc+xkXOLcjgOVR0dFRidN8kno4pvqHC2TlVyjSDqR/2qxuNOlFYn3+2x4gORpmRMj8TTTzJubSGfRmBfDWIlLzRNS2fOiAWKsQW/mz3MymSC/c/KNezvxV8jS51ek2i/fo9y3QxJuvFKO0/Pswl/SzVcr+YsR+0mn8pPJ8hzrsWrwXerxI9nzw8id5NT7YT78tEnfnQeuNirUb3PoEwwxDckh47pTnIDvxU65qpFMo2mSmEU+4IbvmvhUgsjP5QQf4SU11rZoXFEM6P7hLyfhtfT3fzSdq2TdblbWX/FIchQqP547V46VQB+Opz+m80vh/z+j743up3dzjLqPQ2rImROHLlKv9KUulWp1scLHkyWNovoyZLAzBB4A/LhJZ65+HsUIvv6dew7oubjaPU+JfqVFUAA=" alt="Турбин цехийн лого"><div><span>ДЦС-4 · ТУРБИН ЦЕХ</span><h1>Мэдээллийн самбар</h1></div></div>
   <div class="actions"><div class="clock"><strong id="time"></strong><span id="date"></span></div><a class="weather" id="weather" href="https://api.met.no/weatherapi/locationforecast/2.0/documentation" target="_blank" rel="noopener" aria-label="Улаанбаатарын цаг агаарын төлөв · MET Norway">
-      <strong id="weather-temp">—</strong><span id="weather-label">Улаанбаатар · MET Norway</span>
+      <span class="weather-meta"><span id="weather-place">Улаанбаатар</span><span id="weather-updated"></span></span>
+      <span class="weather-body">
+        <span class="weather-icon" id="weather-icon" aria-hidden="true"></span>
+        <span class="weather-degrees"><strong id="weather-temp">—</strong><span>°C</span></span>
+        <span class="weather-detail"><strong id="weather-label">Цаг агаарын төлөв</strong><span id="weather-range" title="Өнөөдрийн үлдсэн цагийн температурын төлөв"></span></span>
+      </span>
+      <span class="weather-source">MET Norway</span>
     </a><button id="owner-login" hidden>Удирдлагаар нэвтрэх</button><button id="manage" hidden>Мэдээлэл удирдах</button><button class="accent" id="full">Бүтэн дэлгэц</button></div>
 </header>
 <main id="board">

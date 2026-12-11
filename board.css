@@ -10,7 +10,7 @@ button:disabled{opacity:.45;cursor:default}
 button.accent{color:#091d23;background:var(--cyan);border-color:var(--cyan)}
 .top{display:flex;justify-content:space-between;align-items:center;gap:.85rem;padding:.7rem clamp(.85rem,2vw,2rem);border-bottom:1px solid var(--line);background:#0d1726}
 .brand,.actions{display:flex;align-items:center;gap:1rem}
-.symbol{display:grid;place-items:center;width:2.65rem;height:2.65rem;background:#16383e;color:var(--cyan);border-radius:.8rem;font-weight:850}
+.brand-logo{display:block;flex:none;width:2.75rem;height:2.94rem;object-fit:contain;border-radius:.25rem}
 .brand span,.clock span{color:var(--muted);font-size:.9rem;display:block}
 h1,h2,p{margin:0}
 h1{font-size:clamp(1.05rem,1.6vw,1.45rem);letter-spacing:-.025em}
@@ -88,9 +88,18 @@ body.pdf-presentation #board,body.pdf-presentation .board-grid,body.pdf-presenta
 @media(hover:none){.pdf-presentation .controls{opacity:1}}
 
 
-.weather{display:grid;gap:.1rem;min-width:8rem;padding-left:.85rem;border-left:1px solid var(--line);color:var(--fg);text-decoration:none;text-align:left}
-.weather strong{font-size:1.12rem;font-variant-numeric:tabular-nums}
-.weather span{font-size:.8rem;color:var(--muted)}
-.weather:hover span{text-decoration:underline}
+.weather{display:grid;gap:.25rem;padding:.45rem .75rem;background:#e8f4fc;color:#102335;border-radius:.65rem;text-decoration:none;text-align:left}
+.weather-meta{display:flex;justify-content:space-between;gap:.65rem;font-size:.75rem;color:#3d576c}
+.weather-body{display:flex;align-items:center;gap:.45rem}
+.weather-icon{display:grid;place-items:center;width:2rem;font-size:1.6rem;line-height:1}
+.weather-icon:empty{display:none}
+.weather-degrees{display:flex;align-items:flex-start;gap:.14rem;white-space:nowrap;font-variant-numeric:tabular-nums}
+.weather-degrees strong{font-size:clamp(1.6rem,2.6vw,2.5rem);line-height:1;letter-spacing:-.04em}
+.weather-degrees span{font-size:.8rem;font-weight:700}
+.weather-detail{display:grid;gap:.15rem;padding-left:.25rem;line-height:1.18}
+.weather-detail strong{font-size:.9rem}
+.weather-detail span{font-size:.78rem;font-variant-numeric:tabular-nums}
+.weather-source{font-size:.68rem;color:#3d576c}
+.weather:hover .weather-source{text-decoration:underline}
 .settings-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.9rem}
 @media(max-width:520px){.settings-fields{grid-template-columns:1fr}.weather{min-width:0}}

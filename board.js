@@ -619,31 +619,42 @@ settingsForm.addEventListener('submit', async (event) => {
     $('settings-save').disabled = false;
   }
 });
-function weatherLabel(symbol) {
-  if (symbol.includes('thunder')) return 'Дуу цахилгаантай';
-  if (symbol.includes('sleet')) return 'Нойтон цастай';
-  if (symbol.includes('snow')) return 'Цастай';
-  if (symbol.includes('rain')) return 'Бороотой';
-  if (symbol.includes('fog')) return 'Манантай';
-  if (symbol.startsWith('clearsky')) return 'Цэлмэг';
-  if (symbol.startsWith('fair') || symbol.startsWith('partlycloudy')) return 'Багавтар үүлтэй';
-  if (symbol.startsWith('cloudy')) return 'Үүлэрхэг';
-  return 'Цаг агаарын төлөв';
+function weatherDisplay(symbol) {
+  if (symbol.includes('thunder')) return ['⛈️', 'Дуу цахилгаантай'];
+  if (symbol.includes('sleet')) return ['🌨️', 'Нойтон цастай'];
+  if (symbol.includes('snow')) return ['🌨️', 'Цастай'];
+  if (symbol.includes('rain')) return ['🌧️', 'Бороотой'];
+  if (symbol.includes('fog')) return ['🌫️', 'Манантай'];
+  const night = symbol.endsWith('_night');
+  if (symbol.startsWith('clearsky')) return [night ? '🌙' : '☀️', 'Цэлмэг'];
+  if (symbol.startsWith('fair')) return [night ? '☁️' : '🌤️', 'Багавтар үүлтэй'];
+  if (symbol.startsWith('partlycloudy')) return [night ? '☁️' : '⛅', 'Хэсэгчлэн үүлтэй'];
+  if (symbol.startsWith('cloudy')) return ['☁️', 'Үүлэрхэг'];
+  return ['', 'Цаг агаарын төлөв'];
 }
 async function refreshWeather() {
   const label = $('weather-label');
   const temp = $('weather-temp');
+  const icon = $('weather-icon');
+  const range = $('weather-range');
+  const updated = $('weather-updated');
   try {
-    const { temperature, symbol, time, stale } = await api('/api/weather');
+    const { temperature, symbol, time, stale, high, low, updatedAt } = await api('/api/weather');
     if (!Number.isFinite(temperature) || !Number.isFinite(Date.parse(time)) ||
         Date.now() - Date.parse(time) > 2 * 60 * 60 * 1000) throw new Error();
-    const description = weatherLabel(symbol);
-    temp.textContent = Math.round(temperature) + ' °C · ' + description;
-    label.textContent = 'Улаанбаатар · MET Norway' + (stale ? ' · өмнөх мэдээ' : '');
+    const [glyph, description] = weatherDisplay(symbol || '');
+    icon.textContent = glyph;
+    label.textContent = description;
+    temp.textContent = String(Math.round(temperature));
+    range.textContent = Number.isFinite(high) && Number.isFinite(low)
+      ? 'Үлдсэн өдөр ' + Math.round(high) + '° / ' + Math.round(low) + '°' : '';
+    updated.textContent = stale ? 'Өмнөх төлөв' :
+      (Number.isFinite(Date.parse(updatedAt)) ? 'Шинэчилсэн ' + clock.format(new Date(updatedAt)) : '');
     $('weather').title = clock.format(new Date(time)) + ' цагийн төлөв';
   } catch {
     temp.textContent = '—';
-    label.textContent = 'Улаанбаатар · Мэдээ түр алга';
+    label.textContent = 'Мэдээ түр алга';
+    icon.textContent = range.textContent = updated.textContent = '';
     $('weather').removeAttribute('title');
   }
 }
