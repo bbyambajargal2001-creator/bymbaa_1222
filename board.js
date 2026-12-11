@@ -12,9 +12,7 @@ let elapsed = 0;
 let duration = 0;
 let lastTick = performance.now();
 let renderVersion = 0;
-const scrollSpeed = 0.045;
-const scrollStart = 1000;
-const scrollEndHold = 500;
+let timing = { speed: 45, start: 1, end: 0.5, fitting: 10 };
 let generation = 0;
 let editing = null;
 let pdfDocument = null;
@@ -299,7 +297,7 @@ async function showSlide(i) {
     await mountPdf(pdfDocument, isCurrent);
     if (!isCurrent()) return;
     $('message').textContent = '';
-    startSlide(10000);
+    startSlide(timing.fitting * 1000);
   } catch {
     if (!isCurrent()) return;
     clearPdfView();
@@ -564,6 +562,91 @@ document.addEventListener('keydown', (event) => {
   if (event.key === 'ArrowRight') move(1);
   if (event.key === 'ArrowLeft') move(-1);
 });
+function applyTiming(next) {
+  const keys = Object.keys(timing);
+  if (!keys.every((key) => Number.isFinite(next?.[key]))) return;
+  if (keys.every((key) => timing[key] === next[key])) return;
+  const view = $('pdf-view');
+  if (!view.hidden && duration) {
+    if (scrollLimit()) {
+      elapsed = elapsed < timing.start * 1000
+        ? Math.min(elapsed, next.start * 1000)
+        : next.start * 1000 + view.scrollTop * 1000 / next.speed;
+    }
+    duration = next.fitting * 1000;
+  }
+  timing = next;
+}
+let timingRequest = 0;
+async function loadTiming() {
+  const request = ++timingRequest;
+  try {
+    const current = await api('/api/settings');
+    if (request === timingRequest) applyTiming(current);
+  } catch {
+    // Keep the last known timing if the request fails.
+  }
+}
+const settingsForm = $('settings-form');
+$('settings').onclick = () => {
+  for (const [name, value] of Object.entries(timing)) {
+    settingsForm.elements.namedItem(name).value = value;
+  }
+  $('settings-error').hidden = true;
+  $('settings-dialog').showModal();
+};
+$('settings-close').onclick = () => $('settings-dialog').close();
+settingsForm.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  $('settings-save').disabled = true;
+  $('settings-error').hidden = true;
+  const submitted = Object.fromEntries(Object.keys(timing).map((name) =>
+    [name, settingsForm.elements.namedItem(name).valueAsNumber]));
+  try {
+    const saved = await api('/api/settings', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(submitted)
+    });
+    timingRequest++;
+    applyTiming(saved);
+    $('settings-dialog').close();
+    notice('Гүйлтийн тохиргоог хадгаллаа.');
+  } catch (error) {
+    $('settings-error').textContent = error.message;
+    $('settings-error').hidden = false;
+  } finally {
+    $('settings-save').disabled = false;
+  }
+});
+function weatherLabel(symbol) {
+  if (symbol.includes('thunder')) return 'Дуу цахилгаантай';
+  if (symbol.includes('sleet')) return 'Нойтон цастай';
+  if (symbol.includes('snow')) return 'Цастай';
+  if (symbol.includes('rain')) return 'Бороотой';
+  if (symbol.includes('fog')) return 'Манантай';
+  if (symbol.startsWith('clearsky')) return 'Цэлмэг';
+  if (symbol.startsWith('fair') || symbol.startsWith('partlycloudy')) return 'Багавтар үүлтэй';
+  if (symbol.startsWith('cloudy')) return 'Үүлэрхэг';
+  return 'Цаг агаарын төлөв';
+}
+async function refreshWeather() {
+  const label = $('weather-label');
+  const temp = $('weather-temp');
+  try {
+    const { temperature, symbol, time, stale } = await api('/api/weather');
+    if (!Number.isFinite(temperature) || !Number.isFinite(Date.parse(time)) ||
+        Date.now() - Date.parse(time) > 2 * 60 * 60 * 1000) throw new Error();
+    const description = weatherLabel(symbol);
+    temp.textContent = Math.round(temperature) + ' °C · ' + description;
+    label.textContent = 'Улаанбаатар · MET Norway' + (stale ? ' · өмнөх мэдээ' : '');
+    $('weather').title = clock.format(new Date(time)) + ' цагийн төлөв';
+  } catch {
+    temp.textContent = '—';
+    label.textContent = 'Улаанбаатар · Мэдээ түр алга';
+    $('weather').removeAttribute('title');
+  }
+}
 function updateClock() {
   const now = new Date();
   $('time').textContent = clock.format(now);
@@ -575,7 +658,9 @@ function tick(now) {
   if (playing && $('admin').hidden && !document.hidden && duration) {
     elapsed += Math.max(0, step);
     const distance = scrollLimit();
-    const total = distance ? scrollStart + distance / scrollSpeed + scrollEndHold : duration;
+    const scrollStart = timing.start * 1000;
+    const scrollSpeed = timing.speed / 1000;
+    const total = distance ? scrollStart + distance / scrollSpeed + timing.end * 1000 : duration;
     if (distance) $('pdf-view').scrollTop = Math.min(distance, Math.max(0, elapsed - scrollStart) * scrollSpeed);
     $('progress').style.width = Math.min(100, 100 * elapsed / total) + '%';
     if (elapsed >= total) move(1);
@@ -586,5 +671,9 @@ updateClock();
 setInterval(updateClock, 1000);
 requestAnimationFrame(tick);
 setInterval(refresh, 20000);
+setInterval(loadTiming, 20000);
+setInterval(refreshWeather, 10 * 60 * 1000);
 refresh();
 loadAccess();
+loadTiming();
+refreshWeather();

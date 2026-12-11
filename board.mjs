@@ -37,6 +37,70 @@ function authenticated(request, password, secure) {
   return timingSafeEqual(hash(match[2]), hash(signature(match[1], password)));
 }
 
+const timingKey = 'settings/playback';
+const defaultTiming = { speed: 45, start: 1, end: 0.5, fitting: 10 };
+const timingBounds = { speed: [10, 200], start: [0, 20], end: [0, 20], fitting: [2, 120] };
+const weatherUrl = 'https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=47.9185&lon=106.9177';
+let cachedWeather;
+let weatherRequest;
+
+function validTiming(value) {
+  return value && Object.entries(timingBounds).every(([key, [min, max]]) =>
+    Number.isFinite(value[key]) && value[key] >= min && value[key] <= max);
+}
+async function boardTiming(request, store) {
+  if (request.method === 'GET') {
+    const saved = await store.get(timingKey, { type: 'json' });
+    return json(validTiming(saved) ? saved : defaultTiming);
+  }
+  if (request.method !== 'PUT') return json({ error: 'Үйлдэл дэмжигдэхгүй.' }, 405);
+  const submitted = await request.json().catch(() => null);
+  if (!validTiming(submitted)) return json({ error: 'Гүйлтийн хугацаа болон хурдны утгаа шалгана уу.' }, 400);
+  const { speed, start, end, fitting } = submitted;
+  const saved = { speed, start, end, fitting };
+  await store.setJSON(timingKey, saved);
+  return json(saved);
+}
+async function fetchWeather() {
+  const response = await fetch(weatherUrl, {
+    headers: { 'User-Agent': 'TurbinBoard/1.0 https://turbinmedeelel.netlify.app' },
+    signal: AbortSignal.timeout(6500)
+  });
+  if (!response.ok) throw new Error('MET Norway returned HTTP ' + response.status);
+  const forecast = await response.json();
+  const series = forecast.properties?.timeseries || [];
+  const now = Date.now();
+  const point = series.find((entry) => Date.parse(entry.time) >= now) || series[0];
+  const temperature = point?.data?.instant?.details?.air_temperature;
+  if (!Number.isFinite(temperature)) throw new Error('Missing weather temperature');
+  const symbol = point.data.next_1_hours?.summary?.symbol_code ||
+    point.data.next_6_hours?.summary?.symbol_code || '';
+  const expiry = Date.parse(response.headers.get('expires'));
+  cachedWeather = {
+    value: { temperature, symbol, time: point.time },
+    until: Number.isFinite(expiry) && expiry > now ? expiry : now + 10 * 60 * 1000
+  };
+  return cachedWeather;
+}
+async function boardWeather() {
+  try {
+    if (!cachedWeather || cachedWeather.until <= Date.now()) {
+      weatherRequest ||= fetchWeather().finally(() => { weatherRequest = null; });
+      await weatherRequest;
+    }
+    const seconds = Math.max(1, Math.floor((cachedWeather.until - Date.now()) / 1000));
+    return Response.json(cachedWeather.value, {
+      headers: {
+        'Cache-Control': 'public, max-age=' + Math.min(300, seconds),
+        'Netlify-CDN-Cache-Control': 'public, s-maxage=' + seconds + ', stale-while-revalidate=600'
+      }
+    });
+  } catch {
+    if (cachedWeather) return json({ ...cachedWeather.value, stale: true });
+    return json({ error: 'Цаг агаарын мэдээлэл түр алга.' }, 503);
+  }
+}
+
 async function listPosts(store) {
   const records = [];
   for await (const { blobs } of store.list({ prefix, paginate: true })) {
@@ -155,6 +219,8 @@ export async function handle(request, openStore, password = '') {
     return json({ canManage: false }, 200, { 'Set-Cookie': sessionCookie('', 0, secure) });
   }
   if (method !== 'GET' && !canManage) return json({ error: 'Удирдлагаар нэвтэрнэ үү.' }, 403);
+  if (pathname === '/api/settings') return boardTiming(request, openStore());
+  if (pathname === '/api/weather' && method === 'GET') return boardWeather();
   const upload = /^\/api\/uploads\/([a-f0-9-]{36})\/([a-f0-9-]{36})\/([0-4])$/.exec(pathname);
   if (upload && method === 'PUT') {
     return savePart(request, openStore(), upload[1], upload[2], Number(upload[3]));

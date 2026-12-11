@@ -9,7 +9,9 @@
 <body>
 <header class="top">
   <div class="brand"><div class="symbol" aria-hidden="true">ТЦ</div><div><span>ДЦС-4 · ТУРБИН ЦЕХ</span><h1>Мэдээллийн самбар</h1></div></div>
-  <div class="actions"><div class="clock"><strong id="time"></strong><span id="date"></span></div><button id="owner-login" hidden>Удирдлагаар нэвтрэх</button><button id="manage" hidden>Мэдээлэл удирдах</button><button class="accent" id="full">Бүтэн дэлгэц</button></div>
+  <div class="actions"><div class="clock"><strong id="time"></strong><span id="date"></span></div><a class="weather" id="weather" href="https://api.met.no/weatherapi/locationforecast/2.0/documentation" target="_blank" rel="noopener" aria-label="Улаанбаатарын цаг агаарын төлөв · MET Norway">
+      <strong id="weather-temp">—</strong><span id="weather-label">Улаанбаатар · MET Norway</span>
+    </a><button id="owner-login" hidden>Удирдлагаар нэвтрэх</button><button id="manage" hidden>Мэдээлэл удирдах</button><button class="accent" id="full">Бүтэн дэлгэц</button></div>
 </header>
 <main id="board">
   <div class="board-grid">
@@ -24,9 +26,22 @@
   </div>
 </main>
 <main id="admin" hidden>
-  <div class="admin-head"><h2>Мэдээлэл удирдах</h2><div class="actions"><button id="logout">Гарах</button><button class="accent" id="add">Мэдээлэл нэмэх</button></div></div>
+  <div class="admin-head"><h2>Мэдээлэл удирдах</h2><div class="actions"><button id="logout">Гарах</button><button id="settings">Гүйлтийн тохиргоо</button><button class="accent" id="add">Мэдээлэл нэмэх</button></div></div>
   <div id="records"></div>
 </main>
+<dialog id="settings-dialog">
+  <form id="settings-form">
+    <header><h2>Гүйлтийн тохиргоо</h2><button type="button" id="settings-close" aria-label="Хаах">×</button></header>
+    <div class="settings-fields">
+      <label>PDF гүйх хурд (пиксел/секунд)<input name="speed" type="number" min="10" max="200" step="1" required></label>
+      <label>Гүйлт эхлэхийн өмнөх хүлээлт (секунд)<input name="start" type="number" min="0" max="20" step="0.1" required></label>
+      <label>PDF дууссаны дараах хүлээлт (секунд)<input name="end" type="number" min="0" max="20" step="0.1" required></label>
+      <label>Бүтнээрээ багтсан PDF харагдах хугацаа (секунд)<input name="fitting" type="number" min="2" max="120" step="1" required></label>
+    </div>
+    <p class="error" id="settings-error" role="alert" hidden></p>
+    <footer><button class="accent" id="settings-save" type="submit">Хадгалах</button></footer>
+  </form>
+</dialog>
 <dialog id="login">
   <form id="login-form">
     <header><h2>Удирдлагаар нэвтрэх</h2><button type="button" id="close-login" aria-label="Хаах">×</button></header>

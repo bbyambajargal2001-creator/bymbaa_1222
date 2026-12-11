@@ -87,3 +87,10 @@ body.pdf-presentation #board,body.pdf-presentation .board-grid,body.pdf-presenta
 .pdf-presentation .controls:hover,.pdf-presentation .controls:focus-within{opacity:1}
 @media(hover:none){.pdf-presentation .controls{opacity:1}}
 
+
+.weather{display:grid;gap:.1rem;min-width:8rem;padding-left:.85rem;border-left:1px solid var(--line);color:var(--fg);text-decoration:none;text-align:left}
+.weather strong{font-size:1.12rem;font-variant-numeric:tabular-nums}
+.weather span{font-size:.8rem;color:var(--muted)}
+.weather:hover span{text-decoration:underline}
+.settings-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.9rem}
+@media(max-width:520px){.settings-fields{grid-template-columns:1fr}.weather{min-width:0}}
