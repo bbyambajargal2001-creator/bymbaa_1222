@@ -130,15 +130,13 @@ export async function handle(request, openStore, password = '') {
   if (method === 'GET') {
     const { body } = JSON.parse(await data.slice(0, metadata.textBytes).text());
     return json({ ...metadata, id: match[1], body, etag });
+    }
+  if (method === 'DELETE') {
+    await store.delete(key);
+    return new Response(null, { status: 204 });
   }
   if (request.headers.get('if-match') !== etag) return conflict();
   if (method === 'PUT') return savePost(request, store, key, entry);
-  if (method === 'DELETE') {
-    const result = await store.set(key, randomUUID(), {
-      metadata: { deleted: true }, onlyIfMatch: etag
-    });
-    return result.modified ? new Response(null, { status: 204 }) : conflict();
-  }
   return json({ error: 'Үйлдэл дэмжигдэхгүй.' }, 405);
 }
 
