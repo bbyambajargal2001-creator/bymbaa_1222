@@ -1,6 +1,7 @@
 [build]
+  command = "mkdir -p public netlify/functions && cp index.html board.css board.js pdf.mjs pdf.worker.mjs PDFJS-LICENSE.txt public/ && cp board.mjs netlify/functions/"
   publish = "public"
-
+  
 [functions]
   directory = "netlify/functions"
   node_bundler = "esbuild"
