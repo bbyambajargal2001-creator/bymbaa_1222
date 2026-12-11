@@ -10,7 +10,9 @@ button:disabled{opacity:.45;cursor:default}
 button.accent{color:#091d23;background:var(--cyan);border-color:var(--cyan)}
 .top{display:flex;justify-content:space-between;align-items:center;gap:.85rem;padding:.7rem clamp(.85rem,2vw,2rem);border-bottom:1px solid var(--line);background:#0d1726}
 .brand,.actions{display:flex;align-items:center;gap:1rem}
-.brand-logo{display:block;flex:none;width:2.75rem;height:2.94rem;object-fit:contain;border-radius:.25rem}
+.brand-logos{display:flex;align-items:center;gap:clamp(.4rem,1vw,.7rem);flex:none}
+.brand-logo{display:block;flex:none;width:clamp(2.1rem,3.15vw,3rem);height:auto;aspect-ratio:1;object-fit:contain;border-radius:50%}
+.brand-logo-plant{object-fit:cover;background:#fff}
 .brand span,.clock span{color:var(--muted);font-size:.9rem;display:block}
 h1,h2,p{margin:0}
 h1{font-size:clamp(1.05rem,1.6vw,1.45rem);letter-spacing:-.025em}
